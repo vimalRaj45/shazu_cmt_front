@@ -309,11 +309,11 @@ export default function SubmissionDetailPage() {
 
       // 2. Upload revised manuscript PDF + rebuttal notes
       const formData = new FormData();
-      formData.append('file', revisionFile);
       formData.append('fileType', 'revision');
-      formData.append('rebuttalNotes', rebuttalNotes);
+      formData.append('rebuttalNotes', rebuttalNotes || '');
+      formData.append('file', revisionFile);
 
-      await api.post(`/submissions/${id}/upload-file`, formData, {
+      await api.post(`/submissions/${id}/upload-file?fileType=revision`, formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
 
@@ -321,8 +321,8 @@ export default function SubmissionDetailPage() {
       setRevisionFile(null);
       setRebuttalNotes('');
       setOpenRevisionSuccessModal(true);
-      fetchSubmission();
-      fetchReviews();
+      await fetchSubmission();
+      await fetchReviews();
     } catch (err) {
       setRevisionError(err.response?.data?.error || 'Failed to submit revision. Please try again.');
     } finally {
@@ -352,6 +352,9 @@ export default function SubmissionDetailPage() {
   const statusInfo = STATUS_CHIPS[submission.status] || { label: submission.status, color: '#1565C0', bg: '#E3F2FD' };
   const isAuthor = submission.corresponding_author_id === user?.id || user?.role === 'admin';
   const isRevisionRequired = submission.status === 'revision_required';
+  const isPrivileged = user?.role === 'admin' || user?.role === 'chair';
+  const isApproved = ['accepted', 'camera_ready_pending', 'camera_ready_approved'].includes(submission.status) || submission.decision === 'accept';
+  const canDeletePaper = isPrivileged || (!isApproved && isAuthor);
 
   return (
     <Box sx={{ pb: 6 }}>
@@ -392,8 +395,18 @@ export default function SubmissionDetailPage() {
           </Box>
 
           <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', alignItems: 'center' }}>
-            {/* Edit Paper Details (Author editable or Admin/Chair) */}
-            {(isAuthor || user?.role === 'admin' || user?.role === 'chair') && (
+            {/* Approved protection chip for authors */}
+            {isAuthor && isApproved && !isPrivileged && (
+              <Chip
+                icon={<i className="bi bi-shield-check" style={{ color: '#166534' }} />}
+                label="Approved for Publication (Protected)"
+                size="small"
+                sx={{ backgroundColor: '#DCFCE7', color: '#166534', fontWeight: 700 }}
+              />
+            )}
+
+            {/* Edit Paper Details (Author editable if not accepted, or Admin/Chair) */}
+            {(isPrivileged || (!isApproved && isAuthor)) && (
               <Button
                 variant="outlined"
                 onClick={handleOpenEditPaper}
@@ -405,7 +418,7 @@ export default function SubmissionDetailPage() {
             )}
 
             {/* Admin / Chair: Change Status */}
-            {(user?.role === 'admin' || user?.role === 'chair') && (
+            {isPrivileged && (
               <Button
                 variant="outlined"
                 color="secondary"
@@ -433,8 +446,8 @@ export default function SubmissionDetailPage() {
               </Button>
             )}
 
-            {/* Withdraw / Delete Button */}
-            {(isAuthor || user?.role === 'admin' || user?.role === 'chair') && (
+            {/* Withdraw / Delete Button (Hidden for Authors once paper is approved) */}
+            {canDeletePaper && (
               <Button
                 variant="outlined"
                 color="error"
@@ -442,7 +455,7 @@ export default function SubmissionDetailPage() {
                 startIcon={<i className="bi bi-trash"></i>}
                 sx={{ fontWeight: 700 }}
               >
-                {isAuthor && user?.role !== 'admin' ? 'Withdraw Paper' : 'Delete Paper'}
+                {!isPrivileged ? 'Withdraw Paper' : 'Delete Paper'}
               </Button>
             )}
           </Box>

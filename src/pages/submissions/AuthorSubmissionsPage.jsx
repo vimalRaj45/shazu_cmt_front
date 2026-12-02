@@ -344,8 +344,9 @@ export default function AuthorSubmissionsPage() {
               <TableBody>
                 {filteredSubmissions.map((sub) => {
                   const statusInfo = STATUS_CONFIG[sub.status] || STATUS_CONFIG.submitted;
-                  const isEditable = ['submitted', 'revision_required', 'draft'].includes(sub.status);
-                  const isDeletable = !['accepted', 'camera_ready_approved'].includes(sub.status);
+                  const isEditable = ['submitted', 'revision_required', 'draft'].includes(sub.status) || user?.role === 'admin' || user?.role === 'chair';
+                  const isApproved = ['accepted', 'camera_ready_pending', 'camera_ready_approved'].includes(sub.status) || sub.decision === 'accept';
+                  const isDeletable = (!isApproved && user?.role === 'author') || user?.role === 'admin' || user?.role === 'chair';
 
                   return (
                     <TableRow key={sub.id} hover>
