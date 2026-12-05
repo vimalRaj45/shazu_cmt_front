@@ -27,7 +27,7 @@ import {
 } from '@mui/material';
 import VisibilityIcon from '@mui/icons-material/Visibility';
 import DeleteIcon from '@mui/icons-material/Delete';
-import OpenInNewIcon from '@mui/icons-material/OpenInNew';
+import DownloadIcon from '@mui/icons-material/Download';
 import WebhookIcon from '@mui/icons-material/Webhook';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import RefreshIcon from '@mui/icons-material/Refresh';
@@ -40,6 +40,13 @@ const STATUS_CONFIG = {
   approved: { label: 'Approved', bg: '#DCFCE7', color: '#166534' },
   rejected: { label: 'Rejected', bg: '#FEE2E2', color: '#991B1B' },
 };
+
+function formatFileSize(bytes) {
+  if (!bytes) return '';
+  const kb = bytes / 1024;
+  if (kb < 1024) return `${kb.toFixed(0)} KB`;
+  return `${(kb / 1024).toFixed(2)} MB`;
+}
 
 export default function EditorialApplicationsPage() {
   const [applications, setApplications] = useState([]);
@@ -67,22 +74,24 @@ export default function EditorialApplicationsPage() {
 
   const webhookUrl = `${(api.defaults.baseURL || '/api').replace(/\/$/, '')}/editorial-applications/webhook`;
 
-  const samplePayload = JSON.stringify(
-    {
-      publicationName: 'International Journal of AI & Cybersecurity',
-      publicationType: 'journal',
-      sourceSite: 'https://your-external-site.com',
-      fullName: 'Dr. Jane Doe',
-      institutionalEmail: 'jane.doe@university.edu',
-      organization: 'MIT',
-      preferredRole: 'Associate Editor',
-      linkedinUrl: 'https://linkedin.com/in/janedoe',
-      resumeCvUrl: 'https://drive.google.com/file/d/example/view',
-      researchDisciplines: 'Artificial Intelligence, Cybersecurity | Google Scholar: https://scholar.google.com/...',
-    },
-    null,
-    2
-  );
+  const sampleFormDataSnippet = `const formData = new FormData();
+formData.append('publicationName', 'International Journal of AI & Cybersecurity');
+formData.append('publicationType', 'journal'); // or 'conference'
+formData.append('sourceSite', window.location.origin);
+formData.append('fullName', formValues.fullName);
+formData.append('institutionalEmail', formValues.institutionalEmail);
+formData.append('organization', formValues.organization);
+formData.append('preferredRole', formValues.preferredRole);
+formData.append('researchDisciplines', formValues.researchDisciplines);
+formData.append('resume', resumeFile); // PDF / DOC / DOCX file (max 10 MB)
+
+const res = await fetch('${webhookUrl}', {
+  method: 'POST',
+  headers: {
+    'x-webhook-secret': 'YOUR_EDITORIAL_WEBHOOK_SECRET',
+  },
+  body: formData,
+});`;
 
   const fetchApplications = useCallback(async () => {
     try {
@@ -113,6 +122,18 @@ export default function EditorialApplicationsPage() {
     setSelectedApp(app);
     setReviewStatus(app.status || 'pending');
     setReviewNotes(app.review_notes || '');
+  };
+
+  const handleDownloadResume = async (app) => {
+    try {
+      setError('');
+      const res = await api.get(`/editorial-applications/${app.id}/resume`);
+      if (res.data?.downloadUrl) {
+        window.open(res.data.downloadUrl, '_blank', 'noopener,noreferrer');
+      }
+    } catch (err) {
+      setError(err.response?.data?.error || 'Failed to get Resume / CV download link.');
+    }
   };
 
   const handleSaveReview = async () => {
@@ -174,7 +195,7 @@ export default function EditorialApplicationsPage() {
               Editorial Board Applications
             </Typography>
             <Typography variant="body2" color="text.secondary">
-              Applications received via external journal &amp; conference webhooks
+              Applications and Resume/CV files received via external journal &amp; conference webhooks
             </Typography>
           </Box>
         </Box>
@@ -305,7 +326,7 @@ export default function EditorialApplicationsPage() {
                 <TableCell>Applicant</TableCell>
                 <TableCell>Journal / Conference</TableCell>
                 <TableCell>Preferred Role</TableCell>
-                <TableCell>Links</TableCell>
+                <TableCell>Resume / CV</TableCell>
                 <TableCell>Status</TableCell>
                 <TableCell>Submitted</TableCell>
                 <TableCell align="right">Actions</TableCell>
@@ -363,32 +384,20 @@ export default function EditorialApplicationsPage() {
                         </Typography>
                       </TableCell>
                       <TableCell>
-                        <Stack direction="row" spacing={1}>
-                          {app.linkedin_url && (
-                            <Button
-                              size="small"
-                              variant="outlined"
-                              href={app.linkedin_url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              endIcon={<OpenInNewIcon fontSize="inherit" />}
-                            >
-                              LinkedIn
-                            </Button>
-                          )}
-                          {app.resume_cv_url && (
-                            <Button
-                              size="small"
-                              variant="outlined"
-                              href={app.resume_cv_url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              endIcon={<OpenInNewIcon fontSize="inherit" />}
-                            >
-                              CV
-                            </Button>
-                          )}
-                        </Stack>
+                        {app.resume_s3_key ? (
+                          <Button
+                            size="small"
+                            variant="outlined"
+                            startIcon={<DownloadIcon fontSize="inherit" />}
+                            onClick={() => handleDownloadResume(app)}
+                          >
+                            CV {app.resume_file_size ? `(${formatFileSize(app.resume_file_size)})` : ''}
+                          </Button>
+                        ) : (
+                          <Typography variant="caption" color="text.secondary">
+                            No file
+                          </Typography>
+                        )}
                       </TableCell>
                       <TableCell>
                         <Chip
@@ -471,20 +480,25 @@ export default function EditorialApplicationsPage() {
                   </Grid>
                   <Grid item xs={12} sm={6}>
                     <Typography variant="caption" color="text.secondary">
-                      External Links
+                      Resume / CV (R2 Bucket)
                     </Typography>
-                    <Stack direction="row" spacing={1} sx={{ mt: 0.5 }}>
-                      {selectedApp.linkedin_url && (
-                        <Button size="small" variant="outlined" href={selectedApp.linkedin_url} target="_blank" rel="noopener noreferrer">
-                          LinkedIn
+                    <Box sx={{ mt: 0.5 }}>
+                      {selectedApp.resume_s3_key ? (
+                        <Button
+                          size="small"
+                          variant="outlined"
+                          startIcon={<DownloadIcon />}
+                          onClick={() => handleDownloadResume(selectedApp)}
+                        >
+                          {selectedApp.resume_file_name || 'Download CV'}{' '}
+                          {selectedApp.resume_file_size ? `(${formatFileSize(selectedApp.resume_file_size)})` : ''}
                         </Button>
+                      ) : (
+                        <Typography variant="caption" color="text.secondary">
+                          No file uploaded
+                        </Typography>
                       )}
-                      {selectedApp.resume_cv_url && (
-                        <Button size="small" variant="outlined" href={selectedApp.resume_cv_url} target="_blank" rel="noopener noreferrer">
-                          Resume / CV
-                        </Button>
-                      )}
-                    </Stack>
+                    </Box>
                   </Grid>
                 </Grid>
 
@@ -542,11 +556,12 @@ export default function EditorialApplicationsPage() {
 
       {/* Webhook Setup Modal */}
       <Dialog open={webhookModalOpen} onClose={() => setWebhookModalOpen(false)} maxWidth="md" fullWidth>
-        <DialogTitle sx={{ fontWeight: 800 }}>External Site Webhook Integration</DialogTitle>
+        <DialogTitle sx={{ fontWeight: 800 }}>External Site Webhook Integration (File Upload)</DialogTitle>
         <DialogContent dividers>
           <Stack spacing={2}>
             <Typography variant="body2" color="text.secondary">
-              Configure your external journal or conference website to send a <code>POST</code> request to this endpoint when an applicant clicks <strong>Submit Editorial Application</strong>:
+              Configure your external journal or conference website to send a <code>multipart/form-data</code>{' '}
+              <code>POST</code> request with the applicant&apos;s Resume/CV file to this endpoint:
             </Typography>
 
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
@@ -562,20 +577,21 @@ export default function EditorialApplicationsPage() {
 
             <Alert severity="info">
               If <code>EDITORIAL_WEBHOOK_SECRET</code> is set on your backend, include header{' '}
-              <code>x-webhook-secret: YOUR_SECRET</code>.
+              <code>x-webhook-secret: YOUR_SECRET</code>. Do not set <code>Content-Type</code> manually when using{' '}
+              <code>FormData</code>.
             </Alert>
 
             <Box>
               <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
                 <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                  JSON Payload Format
+                  JavaScript FormData Example
                 </Typography>
                 <Button
                   size="small"
                   startIcon={<ContentCopyIcon />}
-                  onClick={() => handleCopy(samplePayload, 'payload')}
+                  onClick={() => handleCopy(sampleFormDataSnippet, 'payload')}
                 >
-                  {copiedKey === 'payload' ? 'Copied' : 'Copy JSON'}
+                  {copiedKey === 'payload' ? 'Copied' : 'Copy Code'}
                 </Button>
               </Box>
               <Box
@@ -590,7 +606,7 @@ export default function EditorialApplicationsPage() {
                   m: 0,
                 }}
               >
-                {samplePayload}
+                {sampleFormDataSnippet}
               </Box>
             </Box>
           </Stack>
