@@ -52,6 +52,7 @@ export default function InvitationPage() {
   const [parseStats, setParseStats] = useState({ total: 0, valid: 0, duplicates: 0, invalid: 0 });
 
   // Customization
+  
   const [customSubject, setCustomSubject] = useState('');
   const [customMessage, setCustomMessage] = useState('');
 

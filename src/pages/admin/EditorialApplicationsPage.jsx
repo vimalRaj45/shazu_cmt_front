@@ -27,12 +27,12 @@ import {
 } from '@mui/material';
 import VisibilityIcon from '@mui/icons-material/Visibility';
 import DeleteIcon from '@mui/icons-material/Delete';
-import DownloadIcon from '@mui/icons-material/Download';
 import WebhookIcon from '@mui/icons-material/Webhook';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import api from '../../services/api';
 import BackButton from '../../components/common/BackButton';
+import DocumentViewerModal from '../../components/common/DocumentViewerModal';
 
 const STATUS_CONFIG = {
   pending: { label: 'Pending', bg: '#FEF3C7', color: '#92400E' },
@@ -71,6 +71,7 @@ export default function EditorialApplicationsPage() {
   // Webhook setup modal
   const [webhookModalOpen, setWebhookModalOpen] = useState(false);
   const [copiedKey, setCopiedKey] = useState('');
+  const [viewerDoc, setViewerDoc] = useState({ open: false, url: '', fileName: '' });
 
   const webhookUrl = `${(api.defaults.baseURL || '/api').replace(/\/$/, '')}/editorial-applications/webhook`;
 
@@ -124,15 +125,19 @@ const res = await fetch('${webhookUrl}', {
     setReviewNotes(app.review_notes || '');
   };
 
-  const handleDownloadResume = async (app) => {
+  const handleViewResume = async (app) => {
     try {
       setError('');
       const res = await api.get(`/editorial-applications/${app.id}/resume`);
       if (res.data?.downloadUrl) {
-        window.open(res.data.downloadUrl, '_blank', 'noopener,noreferrer');
+        setViewerDoc({
+          open: true,
+          url: res.data.downloadUrl,
+          fileName: res.data.fileName || app.resume_file_name || 'Resume.pdf',
+        });
       }
     } catch (err) {
-      setError(err.response?.data?.error || 'Failed to get Resume / CV download link.');
+      setError(err.response?.data?.error || 'Failed to load Resume / CV.');
     }
   };
 
@@ -388,10 +393,10 @@ const res = await fetch('${webhookUrl}', {
                           <Button
                             size="small"
                             variant="outlined"
-                            startIcon={<DownloadIcon fontSize="inherit" />}
-                            onClick={() => handleDownloadResume(app)}
+                            startIcon={<VisibilityIcon fontSize="inherit" />}
+                            onClick={() => handleViewResume(app)}
                           >
-                            CV {app.resume_file_size ? `(${formatFileSize(app.resume_file_size)})` : ''}
+                            View CV {app.resume_file_size ? `(${formatFileSize(app.resume_file_size)})` : ''}
                           </Button>
                         ) : (
                           <Typography variant="caption" color="text.secondary">
@@ -487,10 +492,10 @@ const res = await fetch('${webhookUrl}', {
                         <Button
                           size="small"
                           variant="outlined"
-                          startIcon={<DownloadIcon />}
-                          onClick={() => handleDownloadResume(selectedApp)}
+                          startIcon={<VisibilityIcon />}
+                          onClick={() => handleViewResume(selectedApp)}
                         >
-                          {selectedApp.resume_file_name || 'Download CV'}{' '}
+                          View {selectedApp.resume_file_name || 'CV'}{' '}
                           {selectedApp.resume_file_size ? `(${formatFileSize(selectedApp.resume_file_size)})` : ''}
                         </Button>
                       ) : (
@@ -615,6 +620,13 @@ const res = await fetch('${webhookUrl}', {
           <Button onClick={() => setWebhookModalOpen(false)}>Close</Button>
         </DialogActions>
       </Dialog>
+
+      <DocumentViewerModal
+        open={viewerDoc.open}
+        url={viewerDoc.url}
+        fileName={viewerDoc.fileName}
+        onClose={() => setViewerDoc({ open: false, url: '', fileName: '' })}
+      />
     </Box>
   );
 }

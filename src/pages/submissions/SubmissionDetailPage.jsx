@@ -30,6 +30,7 @@ import { useAuth } from '../../context/AuthContext';
 import { TableSkeleton, EmptyState } from '../../components/common/LoadingState';
 import BackButton from '../../components/common/BackButton';
 import ConfirmModal from '../../components/common/ConfirmModal';
+import DocumentViewerModal from '../../components/common/DocumentViewerModal';
 import api from '../../services/api';
 
 const STATUS_CHIPS = {
@@ -262,12 +263,21 @@ export default function SubmissionDetailPage() {
     }
   };
 
+  const [viewerDoc, setViewerDoc] = useState({ open: false, url: '', fileName: '' });
+
   const handleDownload = async (file) => {
     try {
       const res = await api.get(`/submissions/files/${file.id}/download`);
-      window.open(res.data.downloadUrl || res.data.publicUrl, '_blank');
+      const url = res.data.downloadUrl || res.data.publicUrl;
+      if (url) {
+        setViewerDoc({
+          open: true,
+          url,
+          fileName: res.data.fileName || file.file_name || 'Document.pdf',
+        });
+      }
     } catch (err) {
-      setSnackbar({ open: true, message: 'Failed to download file', severity: 'error' });
+      setSnackbar({ open: true, message: 'Failed to open document', severity: 'error' });
     }
   };
 
@@ -1351,6 +1361,13 @@ export default function SubmissionDetailPage() {
           {snackbar.message}
         </Alert>
       </Snackbar>
+
+      <DocumentViewerModal
+        open={viewerDoc.open}
+        url={viewerDoc.url}
+        fileName={viewerDoc.fileName}
+        onClose={() => setViewerDoc({ open: false, url: '', fileName: '' })}
+      />
     </Box>
   );
 }

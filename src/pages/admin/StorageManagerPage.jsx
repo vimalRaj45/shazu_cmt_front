@@ -31,12 +31,14 @@ import FolderIcon from '@mui/icons-material/Folder';
 import InsertDriveFileIcon from '@mui/icons-material/InsertDriveFile';
 import CloudUploadIcon from '@mui/icons-material/CloudUpload';
 import DownloadIcon from '@mui/icons-material/Download';
+import VisibilityIcon from '@mui/icons-material/Visibility';
 import DriveFileRenameOutlineIcon from '@mui/icons-material/DriveFileRenameOutline';
 import SwapHorizIcon from '@mui/icons-material/SwapHoriz';
 import DeleteIcon from '@mui/icons-material/Delete';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import api from '../../services/api';
 import BackButton from '../../components/common/BackButton';
+import DocumentViewerModal from '../../components/common/DocumentViewerModal';
 
 function formatBytes(bytes) {
   if (!bytes) return '0 B';
@@ -77,6 +79,9 @@ export default function StorageManagerPage() {
   const [replaceFile, setReplaceFile] = useState(null);
   const [replacing, setReplacing] = useState(false);
 
+  // Document viewer modal
+  const [viewerDoc, setViewerDoc] = useState({ open: false, url: '', fileName: '' });
+
   const fetchObjects = useCallback(
     async (continuationToken = '', append = false) => {
       try {
@@ -104,6 +109,22 @@ export default function StorageManagerPage() {
   useEffect(() => {
     fetchObjects();
   }, [fetchObjects]);
+
+  const handleViewDoc = async (obj) => {
+    try {
+      setError('');
+      const res = await api.get('/storage/download', { params: { key: obj.key } });
+      if (res.data?.downloadUrl) {
+        setViewerDoc({
+          open: true,
+          url: res.data.downloadUrl,
+          fileName: obj.fileName || res.data.fileName || 'Document',
+        });
+      }
+    } catch (err) {
+      setError(err.response?.data?.error || 'Failed to open document preview.');
+    }
+  };
 
   const handleDownload = async (key) => {
     try {
@@ -482,6 +503,11 @@ export default function StorageManagerPage() {
                         {obj.lastModified ? new Date(obj.lastModified).toLocaleString() : '—'}
                       </TableCell>
                       <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
+                        <Tooltip title="View Document">
+                          <IconButton size="small" onClick={() => handleViewDoc(obj)}>
+                            <VisibilityIcon fontSize="small" />
+                          </IconButton>
+                        </Tooltip>
                         <Tooltip title="Download">
                           <IconButton size="small" onClick={() => handleDownload(obj.key)}>
                             <DownloadIcon fontSize="small" />
@@ -643,6 +669,13 @@ export default function StorageManagerPage() {
           </Button>
         </DialogActions>
       </Dialog>
+
+      <DocumentViewerModal
+        open={viewerDoc.open}
+        url={viewerDoc.url}
+        fileName={viewerDoc.fileName}
+        onClose={() => setViewerDoc({ open: false, url: '', fileName: '' })}
+      />
     </Box>
   );
 }
