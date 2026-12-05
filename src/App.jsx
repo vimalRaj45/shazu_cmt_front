@@ -43,6 +43,7 @@ import UserManagementPage from './pages/admin/UserManagementPage';
 import AuditLogsPage from './pages/admin/AuditLogsPage';
 import InvitationPage from './pages/admin/InvitationPage';
 import EditorialApplicationsPage from './pages/admin/EditorialApplicationsPage';
+import StorageManagerPage from './pages/admin/StorageManagerPage';
 
 // Protected Route Wrapper
 const ProtectedRoute = ({ children }) => {
@@ -102,6 +103,7 @@ export default function App() {
           {/* Admin */}
           <Route path="/admin/invitations" element={<InvitationPage />} />
           <Route path="/admin/editorial-applications" element={<EditorialApplicationsPage />} />
+          <Route path="/admin/storage" element={<StorageManagerPage />} />
           <Route path="/admin/users" element={<UserManagementPage />} />
           <Route path="/admin/audit-logs" element={<AuditLogsPage />} />
         </Route>
