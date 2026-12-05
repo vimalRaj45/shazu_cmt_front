@@ -24,6 +24,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import api from '../../services/api';
 import TurnstileWidget from '../../components/common/TurnstileWidget';
+import PartnerStatusBanner, { usePartnerVerification } from '../../components/common/PartnerStatusBanner';
 
 export default function Login() {
   const { login } = useAuth();
@@ -33,6 +34,7 @@ export default function Login() {
   const partnerSource = searchParams.get('source') || searchParams.get('platform') || searchParams.get('ref') || '';
   const partnerJournal = searchParams.get('journal') || searchParams.get('conference') || '';
   const partnerName = partnerJournal || partnerSource || '';
+  const partnerCheck = usePartnerVerification(partnerJournal);
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -172,6 +174,12 @@ export default function Login() {
               </Typography>
             </Alert>
           )}
+          <PartnerStatusBanner
+            journalName={partnerJournal}
+            checking={partnerCheck.checking}
+            result={partnerCheck.result}
+            fallbackPath="/login"
+          />
           {searchParams.get('reset') === 'success' && (
             <Alert severity="success" sx={{ mb: 3, borderRadius: 1.5, fontWeight: 600 }}>
               Your password has been reset successfully! You can now sign in with your new password.
@@ -188,7 +196,7 @@ export default function Login() {
             fullWidth
             variant="outlined"
             onClick={handleOrcidOAuthLogin}
-            disabled={orcidLoading || loading}
+            disabled={orcidLoading || loading || partnerCheck.blocked || partnerCheck.checking}
             startIcon={
               orcidLoading ? (
                 <CircularProgress size={18} color="inherit" />
@@ -303,7 +311,7 @@ export default function Login() {
               fullWidth
               variant="contained"
               size="large"
-              disabled={loading || orcidLoading}
+              disabled={loading || orcidLoading || partnerCheck.blocked || partnerCheck.checking}
               startIcon={loading ? <CircularProgress size={18} sx={{ color: '#FFFFFF' }} /> : <LoginIcon />}
               sx={{
                 py: 1.4,

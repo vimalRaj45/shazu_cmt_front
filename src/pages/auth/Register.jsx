@@ -46,6 +46,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import api from '../../services/api';
 import TurnstileWidget from '../../components/common/TurnstileWidget';
+import PartnerStatusBanner, { usePartnerVerification } from '../../components/common/PartnerStatusBanner';
 
 const POPULAR_DOMAINS = [
   'Artificial Intelligence & Machine Learning',
@@ -87,6 +88,7 @@ export default function Register() {
   const partnerSource = searchParams.get('source') || searchParams.get('platform') || searchParams.get('ref') || '';
   const partnerJournal = searchParams.get('journal') || searchParams.get('conference') || '';
   const partnerName = partnerJournal || partnerSource || '';
+  const partnerCheck = usePartnerVerification(partnerJournal);
 
   // Multi-step Active Index (0, 1, 2)
   const [activeStep, setActiveStep] = useState(0);
@@ -198,6 +200,10 @@ export default function Register() {
   // Step Validation & Navigation
   const handleNext = () => {
     setError('');
+    if (partnerCheck.blocked) {
+      setError(partnerCheck.result?.message || 'This journal or conference is not active in CMT.');
+      return;
+    }
     if (activeStep === 0) {
       if (!formData.firstName.trim() || !formData.lastName.trim()) {
         setError('Please enter your full name (First and Last Name).');
@@ -384,6 +390,12 @@ export default function Register() {
               </Typography>
             </Alert>
           )}
+          <PartnerStatusBanner
+            journalName={partnerJournal}
+            checking={partnerCheck.checking}
+            result={partnerCheck.result}
+            fallbackPath="/register"
+          />
           {error && (
             <Alert
               severity={existingAccount ? 'warning' : 'error'}
@@ -428,7 +440,7 @@ export default function Register() {
                 fullWidth
                 variant="outlined"
                 onClick={handleOrcidOAuthRegister}
-                disabled={orcidLoading || loading}
+                disabled={orcidLoading || loading || partnerCheck.blocked || partnerCheck.checking}
                 startIcon={
                   orcidLoading ? (
                     <CircularProgress size={18} color="inherit" />

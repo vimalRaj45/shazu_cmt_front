@@ -12,6 +12,7 @@ import {
   Divider,
 } from '@mui/material';
 import { useSearchParams, useNavigate, Link } from 'react-router-dom';
+import PartnerStatusBanner, { usePartnerVerification } from '../../components/common/PartnerStatusBanner';
 
 // Official MUI Icons
 import HowToRegIcon from '@mui/icons-material/HowToReg';
@@ -33,6 +34,7 @@ export default function ExternalWelcomePage() {
   
   // Format partner platform display title
   const partnerTitle = journal || source || 'External Journal & Conference Partner';
+  const partnerCheck = usePartnerVerification(journal);
 
   const handleRegisterProceed = () => {
     const query = searchParams.toString();
@@ -160,6 +162,12 @@ export default function ExternalWelcomePage() {
 
           {/* Body Content */}
           <CardContent sx={{ p: { xs: 3, sm: 5 } }}>
+            <PartnerStatusBanner
+              journalName={journal}
+              checking={partnerCheck.checking}
+              result={partnerCheck.result}
+              fallbackPath="/login"
+            />
             {/* Call to Action Box */}
             <Paper
               elevation={0}
@@ -183,6 +191,7 @@ export default function ExternalWelcomePage() {
                 <Button
                   variant="contained"
                   size="large"
+                  disabled={partnerCheck.blocked || partnerCheck.checking}
                   onClick={handleRegisterProceed}
                   startIcon={<HowToRegIcon />}
                   endIcon={<ArrowForwardIcon />}
@@ -207,6 +216,7 @@ export default function ExternalWelcomePage() {
                 <Button
                   variant="outlined"
                   size="large"
+                  disabled={partnerCheck.blocked || partnerCheck.checking}
                   onClick={handleLoginProceed}
                   startIcon={<LoginIcon />}
                   sx={{
