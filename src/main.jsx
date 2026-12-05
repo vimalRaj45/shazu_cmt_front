@@ -33,5 +33,6 @@ if ('serviceWorker' in navigator) {
         console.error('PWA ServiceWorker registration failed:', err);
       });
   });
+  
 }
 
